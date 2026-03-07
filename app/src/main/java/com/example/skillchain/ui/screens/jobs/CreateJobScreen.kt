@@ -32,7 +32,7 @@ fun CreateJobScreen(
     var applicationUrl by remember { mutableStateOf("") }
 
     val currencies = listOf("USD", "EUR", "GBP", "CNY", "NGN")
-    val scales = listOf("per month", "per year", "per project")
+    val scales = listOf("per month", "per year", "per project", "per week")
     
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
