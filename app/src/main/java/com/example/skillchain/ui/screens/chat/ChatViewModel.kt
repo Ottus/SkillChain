@@ -1,0 +1,78 @@
+package com.example.skillchain.ui.screens.chat
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.skillchain.domain.model.Message
+import com.example.skillchain.domain.repository.ChatRepository
+import io.github.jan.supabase.auth.Auth
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class ChatViewModel @Inject constructor(
+    private val chatRepository: ChatRepository,
+    private val profileRepository: com.example.skillchain.domain.repository.ProfileRepository,
+    private val auth: Auth
+) : ViewModel() {
+
+    val currentUserId: String? = auth.currentSessionOrNull()?.user?.id
+
+    private val _recipientName = MutableStateFlow<String?>(null)
+    val recipientName: StateFlow<String?> = _recipientName.asStateFlow()
+
+    private val _messages = MutableStateFlow<List<Message>>(emptyList())
+    val messages: StateFlow<List<Message>> = _messages.asStateFlow()
+
+    private val _chats = MutableStateFlow<List<String>>(emptyList())
+    val chats: StateFlow<List<String>> = _chats.asStateFlow()
+
+    fun loadChats() {
+        viewModelScope.launch {
+            try {
+                chatRepository.getChats().collect {
+                    _chats.value = it
+                }
+            } catch (e: Exception) {
+                // Silently fail or log, preventing fatal crash
+            }
+        }
+    }
+
+    fun loadMessages(otherUserId: String) {
+        viewModelScope.launch {
+            loadRecipientProfile(otherUserId)
+            try {
+                chatRepository.getMessages(otherUserId).collect {
+                    _messages.value = it
+                }
+            } catch (e: Exception) {
+                // Silently fail or log
+            }
+        }
+    }
+
+    private fun loadRecipientProfile(userId: String) {
+        viewModelScope.launch {
+            try {
+                val profile = profileRepository.getProfile(userId)
+                _recipientName.value = profile?.name
+            } catch (e: Exception) {
+                // Ignore error
+            }
+        }
+    }
+
+    fun sendMessage(receiverId: String, text: String) {
+        viewModelScope.launch {
+            try {
+                chatRepository.sendMessage(receiverId, text)
+            } catch (e: Exception) {
+                // Handle error
+            }
+        }
+    }
+}

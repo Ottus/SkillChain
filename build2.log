@@ -1,0 +1,44 @@
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:processDebugNavigationResources UP-TO-DATE
+> Task :app:compileDebugNavigationResources UP-TO-DATE
+> Task :app:generateDebugResValues UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+
+> Task :app:processDebugMainManifest
+[com.solanamobile:mobile-wallet-adapter-clientlib-ktx:2.0.8] C:\Users\Digital Forensic\.gradle\caches\8.13\transforms\882d451c05b34eb9c24f096ce8a18b1d\transformed\mobile-wallet-adapter-clientlib-ktx-2.0.8\AndroidManifest.xml Warning:
+	Namespace 'com.solana.mobilewalletadapter.clientlib' is used in multiple modules and/or libraries: com.solanamobile:mobile-wallet-adapter-clientlib-ktx:2.0.8, com.solanamobile:mobile-wallet-adapter-clientlib:2.0.8. Please ensure that all modules and libraries have a unique namespace. For more information, See https://developer.android.com/studio/build/configure-app-module#set-namespace
+
+> Task :app:processDebugManifest
+> Task :app:processDebugManifestForPackage
+> Task :app:processDebugResources
+> Task :app:kspDebugKotlin
+
+> Task :app:compileDebugKotlin FAILED
+e: file:///C:/Users/Digital%20Forensic/SkillChain/app/src/main/java/com/example/skillchain/ui/screens/home/HomeFeedScreen.kt:114:33 Unresolved reference 'AuthorAvatar'.
+e: file:///C:/Users/Digital%20Forensic/SkillChain/app/src/main/java/com/example/skillchain/ui/screens/home/HomeFeedScreen.kt:141:37 Unresolved reference 'AuthorAvatar'.
+e: file:///C:/Users/Digital%20Forensic/SkillChain/app/src/main/java/com/example/skillchain/ui/screens/jobs/JobDetailScreen.kt:85:17 The API of this layout is experimental and is likely to change in the future.
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 6s
+17 actionable tasks: 6 executed, 11 up-to-date
