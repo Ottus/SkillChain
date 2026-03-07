@@ -36,8 +36,8 @@ object SupabaseModule {
     @Singleton
     fun provideSupabaseClient(@ApplicationContext context: Context): SupabaseClient {
         return createSupabaseClient(
-            supabaseUrl = "https://cxoihlzzwetwiblkusxy.supabase.co",
-            supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN4b2lobHp6d2V0d2libGt1c3h5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI2MTA2MDYsImV4cCI6MjA4ODE4NjYwNn0.rdK591GnlAj8BA4_cgRzpyGVttSlfp7P3vYRmrO-jCk"
+            supabaseUrl = "https://YOUR_SUPABASE_URL.supabase.co",
+            supabaseKey = "YOUR_SUPABASE_ANON_KEY"
         ) {
             install(Postgrest)
             install(Auth) {
