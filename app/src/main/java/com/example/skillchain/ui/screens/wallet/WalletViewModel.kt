@@ -108,7 +108,7 @@ class WalletViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val client = HttpClient()
-                val response = client.post("https://api.mainnet-beta.solana.com") {
+                val response = client.post("https://api.devnet.solana.com") {
                     contentType(ContentType.Application.Json)
                     setBody(buildJsonObject {
                         put("jsonrpc", "2.0")
@@ -134,7 +134,7 @@ class WalletViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val client = HttpClient()
-                val response = client.post("https://api.mainnet-beta.solana.com") {
+                val response = client.post("https://api.devnet.solana.com") {
                     contentType(ContentType.Application.Json)
                     setBody(buildJsonObject {
                         put("jsonrpc", "2.0")
