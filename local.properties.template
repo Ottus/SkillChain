@@ -1,0 +1,10 @@
+## This is a template for local.properties
+# Copy the actual values from your Supabase/Firebase console
+# and paste them in your local.properties file (which is gitignored).
+
+# Supabase Configuration
+# SUPABASE_URL=YOUR_SUPABASE_PROJECT_URL
+# SUPABASE_KEY=YOUR_SUPABASE_ANON_KEY
+
+# Firebase Configuration
+# FIREBASE_RTDB_URL=YOUR_FIREBASE_DATABASE_URL

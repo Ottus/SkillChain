@@ -5,12 +5,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.skillchain.domain.model.Chat
-import com.example.skillchain.ui.components.ChatCard
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,9 +39,9 @@ fun ChatListScreen(
                     .fillMaxSize()
                     .padding(padding)
             ) {
-                items(chats) { userId ->
+                items(chats) { chat ->
                     ListItem(
-                        headlineContent = { Text("User: ${userId.take(8)}...") },
+                        headlineContent = { Text(chat.participantName) },
                         supportingContent = { Text("Tap to view conversation") },
                         leadingContent = {
                             Surface(
@@ -54,11 +50,12 @@ fun ChatListScreen(
                                 color = MaterialTheme.colorScheme.primaryContainer
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Text(userId.take(1).uppercase())
+                                    val initial = chat.participantName.take(1).uppercase()
+                                    Text(if (initial.isNotEmpty()) initial else "?")
                                 }
                             }
                         },
-                        modifier = Modifier.clickable { onChatClick(userId) }
+                        modifier = Modifier.clickable { onChatClick(chat.participantId) }
                     )
                 }
             }
