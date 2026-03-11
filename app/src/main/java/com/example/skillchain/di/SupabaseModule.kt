@@ -1,5 +1,7 @@
 package com.example.skillchain.di
 
+import com.example.skillchain.BuildConfig
+
 import android.content.Context
 import dagger.Module
 import dagger.Provides
@@ -36,8 +38,8 @@ object SupabaseModule {
     @Singleton
     fun provideSupabaseClient(@ApplicationContext context: Context): SupabaseClient {
         return createSupabaseClient(
-            supabaseUrl = "https://cxoihlzzwetwiblkusxy.supabase.co",
-            supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN4b2lobHp6d2V0d2libGt1c3h5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI2MTA2MDYsImV4cCI6MjA4ODE4NjYwNn0.rdK591GnlAj8BA4_cgRzpyGVttSlfp7P3vYRmrO-jCk"
+            supabaseUrl = BuildConfig.SUPABASE_URL,
+            supabaseKey = BuildConfig.SUPABASE_KEY
         ) {
             install(Postgrest)
             install(Auth) {
@@ -91,10 +93,9 @@ object SupabaseModule {
     @Provides
     @Singleton
     fun provideChatRepository(
-        postgrest: Postgrest,
-        auth: Auth,
-        realtime: Realtime
-    ): ChatRepository = ChatRepositoryImpl(postgrest, auth, realtime)
+        database: com.google.firebase.database.FirebaseDatabase,
+        auth: Auth
+    ): ChatRepository = com.example.skillchain.data.repository.FirebaseChatRepositoryImpl(database, auth)
 
     @Provides
     @Singleton

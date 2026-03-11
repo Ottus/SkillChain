@@ -2,6 +2,7 @@ package com.example.skillchain.ui.screens.chat
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.skillchain.domain.model.Chat
 import com.example.skillchain.domain.model.Message
 import com.example.skillchain.domain.repository.ChatRepository
 import io.github.jan.supabase.auth.Auth
@@ -27,14 +28,25 @@ class ChatViewModel @Inject constructor(
     private val _messages = MutableStateFlow<List<Message>>(emptyList())
     val messages: StateFlow<List<Message>> = _messages.asStateFlow()
 
-    private val _chats = MutableStateFlow<List<String>>(emptyList())
-    val chats: StateFlow<List<String>> = _chats.asStateFlow()
+    private val _chats = MutableStateFlow<List<Chat>>(emptyList())
+    val chats: StateFlow<List<Chat>> = _chats.asStateFlow()
 
     fun loadChats() {
         viewModelScope.launch {
             try {
-                chatRepository.getChats().collect {
-                    _chats.value = it
+                chatRepository.getChats().collect { userIds ->
+                    val chatList = userIds.map { userId ->
+                        val profile = profileRepository.getProfile(userId)
+                        Chat(
+                            id = userId,
+                            participantId = userId,
+                            participantName = profile?.name ?: "User: ${userId.take(8)}...",
+                            participantAvatarUrl = profile?.avatarUrl,
+                            lastMessage = "", // Optional: Fetch last message if needed
+                            lastMessageTimestamp = System.currentTimeMillis()
+                        )
+                    }
+                    _chats.value = chatList
                 }
             } catch (e: Exception) {
                 // Silently fail or log, preventing fatal crash
