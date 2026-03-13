@@ -120,4 +120,18 @@ class AuthRepositoryImpl @Inject constructor(
         }
         _currentUser.value = profile
     }
+
+    override suspend fun updateEmail(newEmail: String) {
+        auth.updateUser {
+            email = newEmail
+        }
+    }
+
+    override suspend fun updateName(newName: String) {
+        auth.updateUser {
+            data = buildJsonObject {
+                put("name", newName)
+            }
+        }
+    }
 }

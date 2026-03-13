@@ -25,6 +25,9 @@ class ChatViewModel @Inject constructor(
     private val _recipientName = MutableStateFlow<String?>(null)
     val recipientName: StateFlow<String?> = _recipientName.asStateFlow()
 
+    private val _recipientWalletAddress = MutableStateFlow<String?>(null)
+    val recipientWalletAddress: StateFlow<String?> = _recipientWalletAddress.asStateFlow()
+
     private val _messages = MutableStateFlow<List<Message>>(emptyList())
     val messages: StateFlow<List<Message>> = _messages.asStateFlow()
 
@@ -72,6 +75,7 @@ class ChatViewModel @Inject constructor(
             try {
                 val profile = profileRepository.getProfile(userId)
                 _recipientName.value = profile?.name
+                _recipientWalletAddress.value = profile?.walletAddress
             } catch (e: Exception) {
                 // Ignore error
             }

@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import com.example.skillchain.util.toUserFriendlyMessage
 import javax.inject.Inject
 
 @HiltViewModel
@@ -31,7 +32,7 @@ class DiscoverViewModel @Inject constructor(
                     _uiState.value = DiscoverUiState.Success(profiles)
                 }
             } catch (e: Exception) {
-                _uiState.value = DiscoverUiState.Error(e.message ?: "Unknown error")
+                _uiState.value = DiscoverUiState.Error(e.toUserFriendlyMessage())
             }
         }
     }

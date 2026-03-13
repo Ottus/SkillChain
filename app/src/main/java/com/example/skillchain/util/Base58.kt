@@ -46,7 +46,43 @@ object Base58 {
         return String(encoded, outputStart, encoded.size - outputStart)
     }
 
-    private fun divmod(number: ByteArray, firstDigit: Int, base: Int, divisor: Int): Byte {
+    fun decode(input: String): ByteArray {
+        if (input.isEmpty()) {
+            return ByteArray(0)
+        }
+        val input58 = ByteArray(input.length)
+        for (i in input.indices) {
+            val c = input[i]
+            val digit = if (c.toInt() < 128) INDEXES[c.toInt()] else -1
+            if (digit < 0) {
+                throw IllegalArgumentException("Invalid character '$c' at index $i")
+            }
+            input58[i] = digit.toByte()
+        }
+        // Count leading zeros.
+        var zeros = 0
+        while (zeros < input58.size && input58[zeros].toInt() == 0) {
+            ++zeros
+        }
+        // Convert base-58 digits to base-256 digits (calculating from right to left).
+        val decoded = ByteArray(input.length)
+        var outputStart = decoded.size
+        var inputStart = zeros
+        while (inputStart < input58.size) {
+            decoded[--outputStart] = divmod(input58, inputStart, 58, 256).toByte()
+            if (input58[inputStart].toInt() == 0) {
+                ++inputStart // optimization - skip leading zeros
+            }
+        }
+        // Ignore extra leading zeros that were added during the conversion process.
+        while (outputStart < decoded.size && decoded[outputStart].toInt() == 0) {
+            ++outputStart
+        }
+        // Return decoded data (including original leading zeros).
+        return decoded.copyOfRange(outputStart - zeros, decoded.size)
+    }
+
+    private fun divmod(number: ByteArray, firstDigit: Int, base: Int, divisor: Int): Int {
         // this is just long division which returns the remainder as a byte
         var remainder = 0
         for (i in firstDigit until number.size) {
@@ -55,6 +91,6 @@ object Base58 {
             number[i] = (temp / divisor).toByte()
             remainder = temp % divisor
         }
-        return remainder.toByte()
+        return remainder
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -51,146 +52,158 @@ fun ProfileScreen(
             val profile = state.profile
             Scaffold(
                 topBar = {
-                    TopAppBar(
-                        title = { Text(if (isOwnProfile) "My Profile" else "User Profile") },
-                        actions = {
-                            if (isOwnProfile) {
-                                IconButton(onClick = { showEditDialog = true }) {
-                                    Icon(Icons.Default.Edit, contentDescription = "Edit")
-                                }
-                            }
-                        }
-                    )
-                }
-            ) { padding ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(padding)
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    // Profile Header
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            AuthorAvatar(
-                                name = profile.name ?: "User",
-                                avatarUrl = profile.avatarUrl,
-                                modifier = Modifier.size(80.dp)
-                            )
-                            Spacer(modifier = Modifier.width(16.dp))
-                            Column {
-                                Text(text = profile.name ?: "User", style = MaterialTheme.typography.headlineSmall)
-                                Text(text = profile.email ?: "", style = MaterialTheme.typography.bodyMedium)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Wallet: ${(profile.walletAddress ?: "").take(6)}...${(profile.walletAddress ?: "").takeLast(4)}",
-                                    style = MaterialTheme.typography.labelSmall
+                TopAppBar(
+                    title = { Text(if (isOwnProfile) "My Profile" else "User Profile") },
+                    actions = {
+                        if (isOwnProfile) {
+                            IconButton(onClick = { viewModel.signOut() }) {
+                                Icon(
+                                    imageVector = Icons.Default.ExitToApp,
+                                    contentDescription = "Logout"
                                 )
                             }
-                        }
-                    }
-
-                    // Bio
-                    Text(text = "Bio", style = MaterialTheme.typography.titleLarge)
-                    Text(text = profile.bio ?: "No bio provided.", style = MaterialTheme.typography.bodyLarge)
-
-                    // Hourly Rate
-                    profile.hourlyRate?.let {
-                        Text(text = "Hourly Rate", style = MaterialTheme.typography.titleLarge)
-                        Text(text = "$${it}/hr", style = MaterialTheme.typography.bodyLarge)
-                    }
-
-                    // Skills
-                    Text(text = "Skills", style = MaterialTheme.typography.titleLarge)
-                    
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        profile.skills.forEach { skill ->
-                            Surface(
-                                shape = MaterialTheme.shapes.small,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            ) {
-                                Text(
-                                    text = skill,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
-                                )
+                            IconButton(onClick = { showEditDialog = true }) {
+                                Icon(Icons.Default.Edit, contentDescription = "Edit")
                             }
                         }
-                    }
-
-                    // Professional Sections
-                    ProfessionalSection(
-                        title = "Work Experience",
-                        items = profile.experience,
-                        isOwnProfile = isOwnProfile,
-                        onAddClick = { /* Handled in Dialog */ },
-                        itemContent = { exp ->
-                            ExperienceItem(exp)
-                        }
-                    )
-
-                    ProfessionalSection(
-                        title = "Education",
-                        items = profile.education,
-                        isOwnProfile = isOwnProfile,
-                        onAddClick = { /* Handled in Dialog */ },
-                        itemContent = { edu ->
-                            EducationItem(edu)
-                        }
-                    )
-
-                    ProfessionalSection(
-                        title = "Certifications",
-                        items = profile.certificates,
-                        isOwnProfile = isOwnProfile,
-                        onAddClick = { /* Handled in Dialog */ },
-                        itemContent = { cert ->
-                            CertificateItem(cert)
-                        }
-                    )
-
-                    Spacer(modifier = Modifier.height(32.dp))
-
-                    if (isOwnProfile) {
-                        Button(
-                            onClick = onNavigateToWalletSettings,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Wallet Settings")
-                        }
-                    } else {
-                        Button(
-                            onClick = { onNavigateToChat(profile.id) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Message ${profile.name ?: "User"}")
-                        }
-                    }
-                }
-            }
-
-            if (showEditDialog) {
-                EditProfileDialog(
-                    profile = profile,
-                    onDismiss = { showEditDialog = false },
-                    onSave = { updatedProfile, newAvatarBytes ->
-                        viewModel.updateProfile(updatedProfile)
-                        newAvatarBytes?.let { viewModel.updateAvatar(it) }
-                        showEditDialog = false
                     }
                 )
             }
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // Profile Header
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        AuthorAvatar(
+                            name = profile.name ?: "User",
+                            avatarUrl = profile.avatarUrl,
+                            modifier = Modifier.size(80.dp)
+                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column {
+                            Text(text = profile.name ?: "User", style = MaterialTheme.typography.headlineSmall)
+                            Text(text = profile.email ?: "", style = MaterialTheme.typography.bodyMedium)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Wallet: ${(profile.walletAddress ?: "").take(6)}...${(profile.walletAddress ?: "").takeLast(4)}",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+                }
+
+                // Bio
+                Text(text = "Bio", style = MaterialTheme.typography.titleLarge)
+                Text(text = profile.bio ?: "No bio provided.", style = MaterialTheme.typography.bodyLarge)
+
+                // Hourly Rate
+                profile.hourlyRate?.let {
+                    Text(text = "Hourly Rate", style = MaterialTheme.typography.titleLarge)
+                    Text(text = "$${it}/hr", style = MaterialTheme.typography.bodyLarge)
+                }
+
+                // Skills
+                Text(text = "Skills", style = MaterialTheme.typography.titleLarge)
+                
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    profile.skills.forEach { skill ->
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ) {
+                            Text(
+                                text = skill,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
+                // Professional Sections
+                ProfessionalSection(
+                    title = "Work Experience",
+                    items = profile.experience,
+                    isOwnProfile = isOwnProfile,
+                    onAddClick = { /* Handled in Dialog */ },
+                    itemContent = { exp ->
+                        ExperienceItem(exp)
+                    }
+                )
+
+                ProfessionalSection(
+                    title = "Education",
+                    items = profile.education,
+                    isOwnProfile = isOwnProfile,
+                    onAddClick = { /* Handled in Dialog */ },
+                    itemContent = { edu ->
+                        EducationItem(edu)
+                    }
+                )
+
+                ProfessionalSection(
+                    title = "Certifications",
+                    items = profile.certificates,
+                    isOwnProfile = isOwnProfile,
+                    onAddClick = { /* Handled in Dialog */ },
+                    itemContent = { cert ->
+                        CertificateItem(cert)
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(32.dp))
+
+                if (isOwnProfile) {
+                    Button(
+                        onClick = onNavigateToWalletSettings,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Wallet Settings")
+                    }
+                } else {
+                    Button(
+                        onClick = { onNavigateToChat(profile.id) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Message ${profile.name ?: "User"}")
+                    }
+                }
+            }
+        }
+
+        if (showEditDialog) {
+            EditProfileDialog(
+                profile = profile,
+                onDismiss = { showEditDialog = false },
+                onSave = { updatedProfile, newAvatarBytes ->
+                    if (updatedProfile.name != profile.name && updatedProfile.name != null) {
+                        viewModel.updateName(updatedProfile.name)
+                    }
+                    if (updatedProfile.email != profile.email && updatedProfile.email != null) {
+                        viewModel.updateEmail(updatedProfile.email)
+                    }
+                    viewModel.updateProfile(updatedProfile)
+                    newAvatarBytes?.let { viewModel.updateAvatar(it) }
+                    showEditDialog = false
+                }
+            )
+        }
         }
         is ProfileUiState.Error -> {
             Column(
@@ -215,6 +228,8 @@ fun EditProfileDialog(
     onDismiss: () -> Unit,
     onSave: (UserProfile, ByteArray?) -> Unit
 ) {
+    var name by remember { mutableStateOf(profile.name ?: "") }
+    var email by remember { mutableStateOf(profile.email ?: "") }
     var bio by remember { mutableStateOf(profile.bio ?: "") }
     var hourlyRate by remember { mutableStateOf(profile.hourlyRate?.toString() ?: "") }
     var skillsStr by remember { mutableStateOf(profile.skills.joinToString(", ")) }
@@ -267,6 +282,20 @@ fun EditProfileDialog(
                     Text("Change Photo")
                 }
 
+
+
+                TextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Name") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                TextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text("Email (Requires verification if changed)") },
+                    modifier = Modifier.fillMaxWidth()
+                )
                 TextField(
                     value = bio,
                     onValueChange = { bio = it },
@@ -334,6 +363,8 @@ fun EditProfileDialog(
                     context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                 }
                 val updatedProfile = profile.copy(
+                    name = name,
+                    email = email,
                     bio = bio,
                     hourlyRate = hourlyRate.toDoubleOrNull(),
                     skills = skillsStr.split(",").map { it.trim() }.filter { it.isNotEmpty() },
@@ -399,7 +430,7 @@ fun ExperienceItem(exp: com.example.skillchain.domain.model.Experience) {
         Text(text = exp.company, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         if (!exp.startDate.isNullOrBlank()) {
             Text(
-                text = "${exp.startDate} - ${if (exp.currentlyWorking) "Present" else exp.endDate ?: ""}",
+                text = "${exp.startDate} - ${if (exp.currentlyWorking) "Presently Working Here" else exp.endDate ?: ""}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -491,7 +522,23 @@ fun ExperienceEditor(
             TextField(value = item.title, onValueChange = { onValueChange(item.copy(title = it)) }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth())
             TextField(value = item.company, onValueChange = { onValueChange(item.copy(company = it)) }, label = { Text("Company") }, modifier = Modifier.fillMaxWidth())
             TextField(value = item.startDate ?: "", onValueChange = { onValueChange(item.copy(startDate = it)) }, label = { Text("Start Date (e.g. Jan 2022)") }, modifier = Modifier.fillMaxWidth())
-            TextField(value = item.endDate ?: "", onValueChange = { onValueChange(item.copy(endDate = it)) }, label = { Text("End Date") }, modifier = Modifier.fillMaxWidth())
+            
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = item.currentlyWorking,
+                    onCheckedChange = { onValueChange(item.copy(currentlyWorking = it)) }
+                )
+                Text("I currently work here", style = MaterialTheme.typography.bodyMedium)
+            }
+
+            if (!item.currentlyWorking) {
+                TextField(
+                    value = item.endDate ?: "",
+                    onValueChange = { onValueChange(item.copy(endDate = it)) },
+                    label = { Text("End Date") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
     }
 }

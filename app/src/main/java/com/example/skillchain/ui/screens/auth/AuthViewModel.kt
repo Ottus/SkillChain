@@ -6,6 +6,7 @@ import com.example.skillchain.domain.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import com.example.skillchain.util.toUserFriendlyMessage
 import javax.inject.Inject
 
 data class AuthUiState(
@@ -30,7 +31,7 @@ class AuthViewModel @Inject constructor(
                 authRepository.signUp(email, password, walletAddress, name)
                 _uiState.update { it.copy(isLoading = false, isSuccess = true) }
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, error = e.message) }
+                _uiState.update { it.copy(isLoading = false, error = e.toUserFriendlyMessage()) }
             }
         }
     }
@@ -42,7 +43,7 @@ class AuthViewModel @Inject constructor(
                 authRepository.signIn(email, password)
                 _uiState.update { it.copy(isLoading = false, isSuccess = true) }
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, error = e.message) }
+                _uiState.update { it.copy(isLoading = false, error = e.toUserFriendlyMessage()) }
             }
         }
     }
