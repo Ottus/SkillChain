@@ -10,11 +10,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import com.example.skillchain.util.toUserFriendlyMessage
 import javax.inject.Inject
 
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     private val profileRepository: ProfileRepository,
+    private val authRepository: com.example.skillchain.domain.repository.AuthRepository,
     private val auth: Auth
 ) : ViewModel() {
 
@@ -35,7 +37,7 @@ class ProfileViewModel @Inject constructor(
                     _uiState.value = ProfileUiState.Error("Profile not found")
                 }
             } catch (e: Exception) {
-                _uiState.value = ProfileUiState.Error(e.message ?: "Unknown error")
+                _uiState.value = ProfileUiState.Error(e.toUserFriendlyMessage())
             }
         }
     }
@@ -46,7 +48,7 @@ class ProfileViewModel @Inject constructor(
                 profileRepository.updateProfile(profile)
                 _uiState.value = ProfileUiState.Success(profile)
             } catch (e: Exception) {
-                _uiState.value = ProfileUiState.Error("Failed to update profile: ${e.message}")
+                _uiState.value = ProfileUiState.Error("Failed to update profile: ${e.toUserFriendlyMessage()}")
             }
         }
     }
@@ -61,7 +63,37 @@ class ProfileViewModel @Inject constructor(
                     updateProfile(updatedProfile)
                 }
             } catch (e: Exception) {
-                _uiState.value = ProfileUiState.Error("Failed to upload avatar: ${e.message}")
+                _uiState.value = ProfileUiState.Error("Failed to upload avatar: ${e.toUserFriendlyMessage()}")
+            }
+        }
+    }
+
+    fun signOut() {
+        viewModelScope.launch {
+            try {
+                authRepository.signOut()
+            } catch (e: Exception) {
+                // Handle or ignore
+            }
+        }
+    }
+
+    fun updateName(newName: String) {
+        viewModelScope.launch {
+            try {
+                authRepository.updateName(newName)
+            } catch (e: Exception) {
+                _uiState.value = ProfileUiState.Error("Failed to update name: ${e.toUserFriendlyMessage()}")
+            }
+        }
+    }
+
+    fun updateEmail(newEmail: String) {
+        viewModelScope.launch {
+            try {
+                authRepository.updateEmail(newEmail)
+            } catch (e: Exception) {
+                _uiState.value = ProfileUiState.Error("Failed to update email: ${e.toUserFriendlyMessage()}")
             }
         }
     }

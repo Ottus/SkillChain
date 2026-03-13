@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import com.example.skillchain.util.toUserFriendlyMessage
 import javax.inject.Inject
 
 @HiltViewModel
@@ -31,7 +32,7 @@ class HomeFeedViewModel @Inject constructor(
                     _uiState.value = HomeFeedUiState.Success(posts)
                 }
             } catch (e: Exception) {
-                _uiState.value = HomeFeedUiState.Error(e.message ?: "Unknown error")
+                _uiState.value = HomeFeedUiState.Error(e.toUserFriendlyMessage())
             }
         }
     }
@@ -43,7 +44,7 @@ class HomeFeedViewModel @Inject constructor(
                 postRepository.createPost(content, imageUrl)
                 loadPosts() // Refresh feed
             } catch (e: Exception) {
-                _uiState.value = HomeFeedUiState.Error("Failed to create post: ${e.message}")
+                _uiState.value = HomeFeedUiState.Error("Failed to create post: ${e.toUserFriendlyMessage()}")
             }
         }
     }

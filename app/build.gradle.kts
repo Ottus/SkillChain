@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -12,7 +14,7 @@ android {
     namespace = "com.example.skillchain"
     compileSdk = 36
 
-    val localProperties = java.util.Properties()
+    val localProperties = Properties()
     val localPropertiesFile = rootProject.file("local.properties")
     if (localPropertiesFile.exists()) {
         localProperties.load(localPropertiesFile.inputStream())
@@ -93,6 +95,7 @@ dependencies {
     // Solana
     implementation("com.solanamobile:mobile-wallet-adapter-clientlib:2.0.8")
     implementation("com.solanamobile:mobile-wallet-adapter-clientlib-ktx:2.0.8")
+    implementation(libs.sol4k)
 
     // Firebase
     implementation(platform(libs.firebase.bom))

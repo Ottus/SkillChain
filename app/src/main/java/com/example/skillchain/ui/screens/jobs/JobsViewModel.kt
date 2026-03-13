@@ -8,6 +8,7 @@ import io.github.jan.supabase.auth.Auth
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import com.example.skillchain.util.toUserFriendlyMessage
 import javax.inject.Inject
 
 @HiltViewModel
@@ -70,7 +71,7 @@ class JobsViewModel @Inject constructor(
                     _uiState.value = JobsUiState.Success(jobs)
                 }
             } catch (e: Exception) {
-                _uiState.value = JobsUiState.Error(e.message ?: "Unknown error")
+                _uiState.value = JobsUiState.Error(e.toUserFriendlyMessage())
             }
         }
     }
@@ -82,7 +83,7 @@ class JobsViewModel @Inject constructor(
                 onSuccess()
                 loadJobs()
             } catch (e: Exception) {
-                _uiState.value = JobsUiState.Error("Failed to post job: ${e.message}")
+                _uiState.value = JobsUiState.Error("Failed to post job: ${e.toUserFriendlyMessage()}")
             }
         }
     }
@@ -94,7 +95,7 @@ class JobsViewModel @Inject constructor(
                 onSuccess()
                 loadJobs()
             } catch (e: Exception) {
-                _uiState.value = JobsUiState.Error("Failed to update job: ${e.message}")
+                _uiState.value = JobsUiState.Error("Failed to update job: ${e.toUserFriendlyMessage()}")
             }
         }
     }
@@ -106,7 +107,7 @@ class JobsViewModel @Inject constructor(
                 onSuccess()
                 loadJobs()
             } catch (e: Exception) {
-                _uiState.value = JobsUiState.Error("Failed to delete job: ${e.message}")
+                _uiState.value = JobsUiState.Error("Failed to delete job: ${e.toUserFriendlyMessage()}")
             }
         }
     }

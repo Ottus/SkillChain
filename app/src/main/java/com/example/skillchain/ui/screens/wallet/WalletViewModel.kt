@@ -10,7 +10,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
+import com.example.skillchain.util.toUserFriendlyMessage
+
 import io.ktor.client.HttpClient
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -19,6 +24,8 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import kotlinx.serialization.json.*
 import javax.inject.Inject
+
+data class PaymentSuccess(val signature: String, val amount: Double)
 
 data class WalletUiState(
     val address: String? = null,
@@ -39,11 +46,18 @@ data class Transaction(
 
 @HiltViewModel
 class WalletViewModel @Inject constructor(
-    private val walletManager: WalletManager
+    private val walletManager: WalletManager,
+    private val profileRepository: com.example.skillchain.domain.repository.ProfileRepository,
+    private val auth: io.github.jan.supabase.auth.Auth
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WalletUiState())
     val uiState: StateFlow<WalletUiState> = _uiState.asStateFlow()
+
+    private val _paymentSuccess = MutableSharedFlow<PaymentSuccess>()
+    val paymentSuccess: SharedFlow<PaymentSuccess> = _paymentSuccess.asSharedFlow()
+
+    private var lastAttemptedAmount: Double = 0.0
 
     fun connectWallet(sender: ActivityResultSender) {
         viewModelScope.launch {
@@ -57,6 +71,7 @@ class WalletViewModel @Inject constructor(
                     )
                     fetchBalance(result.address)
                     fetchTransactions(result.address)
+                    syncProfileWallet(result.address)
                 }
 
                 is ConnectionResult.Error -> {
@@ -74,32 +89,53 @@ class WalletViewModel @Inject constructor(
     }
 
     fun sendPayment(sender: ActivityResultSender, toAddress: String, amount: Double) {
-        val authToken = uiState.value.authToken ?: return
+        lastAttemptedAmount = amount
+        val currentAuthToken = uiState.value.authToken
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
 
-            // Construction logic (simplified for demo)
-            val tx = walletManager.createTransferTransaction(
-                fromPublicKey = uiState.value.address ?: "",
-                toPublicKey = toAddress,
-                lamports = (amount * 1_000_000_000).toLong(),
-                recentBlockhash = "dummy_blockhash"
-            )
+            try {
+                when (val result = walletManager.sendDirectPayment(
+                    sender = sender,
+                    authToken = currentAuthToken,
+                    toAddress = toAddress,
+                    amountLamports = (amount * 1_000_000_000).toLong()
+                )) {
+                    is com.solana.mobilewalletadapter.clientlib.TransactionResult.Success -> {
+                        val payload = result.payload
+                        if (payload is com.example.skillchain.util.DirectPaymentResult.Success) {
+                            // Update state with potentially new auth data from the payment session
+                            _uiState.update { it.copy(
+                                address = payload.address,
+                                authToken = payload.authToken,
+                                isLoading = false 
+                            ) }
+                            
+                            // Refresh balance if we have the address
+                            fetchBalance(payload.address)
+                            syncProfileWallet(payload.address)
 
-            val result = walletManager.signAndSendTransaction(sender, authToken, tx)
-            when (result) {
-                is com.solana.mobilewalletadapter.clientlib.TransactionResult.Success -> {
-                    _uiState.update { it.copy(isLoading = false) }
-                    // Log success or update UI
-                }
+                            // Emit success event with signature and saved amount
+                            payload.result.signatures.firstOrNull()?.let { sig ->
+                                val sigBase58 = com.example.skillchain.util.Base58.encode(sig)
+                                _paymentSuccess.emit(PaymentSuccess(sigBase58, lastAttemptedAmount))
+                            }
+                        } else {
+                             _uiState.update { it.copy(isLoading = false) }
+                        }
+                    }
 
-                is com.solana.mobilewalletadapter.clientlib.TransactionResult.Failure -> {
-                    _uiState.update { it.copy(isLoading = false, error = result.message) }
-                }
+                    is com.solana.mobilewalletadapter.clientlib.TransactionResult.Failure -> {
+                        _uiState.update { it.copy(isLoading = false, error = result.message) }
+                    }
 
-                else -> {
-                    _uiState.update { it.copy(isLoading = false, error = "Transaction cancelled") }
+                    is com.solana.mobilewalletadapter.clientlib.TransactionResult.NoWalletFound -> {
+                        _uiState.update { it.copy(isLoading = false, error = "No wallet app found") }
+                    }
                 }
+            } catch (e: Exception) {
+                android.util.Log.e("WalletViewModel", "Payment failed: ${e.message}")
+                _uiState.update { it.copy(isLoading = false, error = "Payment failed: ${e.toUserFriendlyMessage()}") }
             }
         }
     }
@@ -107,7 +143,7 @@ class WalletViewModel @Inject constructor(
     private fun fetchBalance(address: String) {
         viewModelScope.launch {
             try {
-                val client = HttpClient()
+                val client = HttpClient(io.ktor.client.engine.okhttp.OkHttp)
                 val response = client.post("https://api.devnet.solana.com") {
                     contentType(ContentType.Application.Json)
                     setBody(buildJsonObject {
@@ -133,7 +169,7 @@ class WalletViewModel @Inject constructor(
     private fun fetchTransactions(address: String) {
         viewModelScope.launch {
             try {
-                val client = HttpClient()
+                val client = HttpClient(io.ktor.client.engine.okhttp.OkHttp)
                 val response = client.post("https://api.devnet.solana.com") {
                     contentType(ContentType.Application.Json)
                     setBody(buildJsonObject {
@@ -163,6 +199,21 @@ class WalletViewModel @Inject constructor(
                 _uiState.update { it.copy(transactions = transactions) }
             } catch (e: Exception) {
                 // Silently fail transaction fetch
+            }
+        }
+    }
+
+    private fun syncProfileWallet(address: String) {
+        val userId = auth.currentSessionOrNull()?.user?.id ?: return
+        viewModelScope.launch {
+            try {
+                val profile = profileRepository.getProfile(userId)
+                if (profile != null && profile.walletAddress != address) {
+                    profileRepository.updateProfile(profile.copy(walletAddress = address))
+                    android.util.Log.d("WalletViewModel", "Synced wallet address to profile")
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("WalletViewModel", "Failed to sync wallet: ${e.message}")
             }
         }
     }

@@ -21,6 +21,7 @@ solanaMwa = "2.0.8"
 ktor = "3.0.0"
 firebaseBom = "34.10.0"
 googleServices = "4.4.2"
+sol4k = "0.5.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -71,6 +72,7 @@ solana-mwa-client = { group = "com.solanamobile", name = "mobile-wallet-adapter-
 solana-mwa-ktx = { group = "com.solanamobile", name = "mobile-wallet-adapter-clientlib-ktx", version.ref = "solanaMwa" }
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
 firebase-database = { group = "com.google.firebase", name = "firebase-database" }
+sol4k = { group = "org.sol4k", name = "sol4k", version.ref = "sol4k" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
