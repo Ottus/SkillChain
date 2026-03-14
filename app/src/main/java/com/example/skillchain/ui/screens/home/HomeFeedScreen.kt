@@ -23,6 +23,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 
@@ -176,6 +177,7 @@ fun HomeFeedScreen(
 
     if (commentingPostId != null) {
         AddCommentDialog(
+            viewModel = viewModel,
             onDismiss = { commentingPostId = null },
             onCommentAdded = { content ->
                 viewModel.addComment(commentingPostId!!, content)
@@ -187,20 +189,76 @@ fun HomeFeedScreen(
 
 @Composable
 fun AddCommentDialog(
+    viewModel: HomeFeedViewModel,
     onDismiss: () -> Unit,
     onCommentAdded: (String) -> Unit
 ) {
     var content by remember { mutableStateOf("") }
+    val mentionResults by viewModel.mentionSearchResults.collectAsState()
+
+    LaunchedEffect(content) {
+        val lastWordIdx = content.lastIndexOfAny(charArrayOf(' ', '\n'))
+        val lastWord = if (lastWordIdx == -1) content else content.substring(lastWordIdx + 1)
+        
+        if (lastWord.startsWith("@") && lastWord.length > 1) {
+            val query = lastWord.substring(1)
+            viewModel.searchUsersForMention(query)
+        } else {
+            viewModel.clearMentionSearch()
+        }
+    }
+
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            viewModel.clearMentionSearch()
+            onDismiss()
+        },
         title = { Text("Add Comment") },
         text = {
-            TextField(
-                value = content,
-                onValueChange = { content = it },
-                placeholder = { Text("Write a comment...") },
-                modifier = Modifier.fillMaxWidth()
-            )
+            Column {
+                TextField(
+                    value = content,
+                    onValueChange = { content = it },
+                    placeholder = { Text("Write a comment...") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                
+                if (mentionResults.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        tonalElevation = 4.dp
+                    ) {
+                        LazyColumn(modifier = Modifier.heightIn(max = 150.dp).fillMaxWidth()) {
+                            items(mentionResults) { user ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            val lastWordIdx = content.lastIndexOfAny(charArrayOf(' ', '\n'))
+                                            val prefix = if (lastWordIdx == -1) "" else content.substring(0, lastWordIdx + 1)
+                                            content = prefix + "@${user.name?.replace(" ", "")} "
+                                            viewModel.clearMentionSearch()
+                                        }
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    AuthorAvatar(name = user.name ?: "User", avatarUrl = user.avatarUrl, modifier = Modifier.size(24.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = user.name ?: "User", 
+                                        style = MaterialTheme.typography.bodyMedium, 
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         },
         confirmButton = {
             Button(onClick = { if (content.isNotBlank()) onCommentAdded(content) }) {
