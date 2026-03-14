@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.skillchain.domain.model.Post
 import com.example.skillchain.domain.repository.PostRepository
+import com.example.skillchain.domain.repository.ProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,7 +15,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class HomeFeedViewModel @Inject constructor(
-    private val postRepository: PostRepository
+    private val postRepository: PostRepository,
+    private val profileRepository: ProfileRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<HomeFeedUiState>(HomeFeedUiState.Loading)
@@ -96,6 +98,32 @@ class HomeFeedViewModel @Inject constructor(
                 // Handle error
             }
         }
+    }
+
+    // --- Mention Logic ---
+    private val _mentionSearchResults = MutableStateFlow<List<com.example.skillchain.domain.model.UserProfile>>(emptyList())
+    val mentionSearchResults: StateFlow<List<com.example.skillchain.domain.model.UserProfile>> = _mentionSearchResults.asStateFlow()
+
+    fun searchUsersForMention(query: String) {
+        if (query.isBlank()) {
+            _mentionSearchResults.value = emptyList()
+            return
+        }
+        viewModelScope.launch {
+            try {
+                profileRepository.getProfiles().collect { profiles ->
+                    _mentionSearchResults.value = profiles.filter {
+                        it.name?.contains(query, ignoreCase = true) == true
+                    }.take(5) // Limit results
+                }
+            } catch (e: Exception) {
+                _mentionSearchResults.value = emptyList()
+            }
+        }
+    }
+
+    fun clearMentionSearch() {
+        _mentionSearchResults.value = emptyList()
     }
 }
 

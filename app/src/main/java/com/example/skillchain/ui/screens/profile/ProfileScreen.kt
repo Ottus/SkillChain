@@ -23,6 +23,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 
@@ -52,140 +57,172 @@ fun ProfileScreen(
             val profile = state.profile
             Scaffold(
                 topBar = {
-                TopAppBar(
-                    title = { Text(if (isOwnProfile) "My Profile" else "User Profile") },
-                    actions = {
-                        if (isOwnProfile) {
-                            IconButton(onClick = { viewModel.signOut() }) {
-                                Icon(
-                                    imageVector = Icons.Default.ExitToApp,
-                                    contentDescription = "Logout"
-                                )
-                            }
-                            IconButton(onClick = { showEditDialog = true }) {
-                                Icon(Icons.Default.Edit, contentDescription = "Edit")
+                    TopAppBar(
+                        title = { Text(if (isOwnProfile) "My Profile" else "User Profile") },
+                        actions = {
+                            if (isOwnProfile) {
+                                IconButton(onClick = { viewModel.signOut() }) {
+                                    Icon(
+                                        imageVector = Icons.Default.ExitToApp,
+                                        contentDescription = "Logout"
+                                    )
+                                }
+                                IconButton(onClick = { showEditDialog = true }) {
+                                    Icon(Icons.Default.Edit, contentDescription = "Edit")
+                                }
                             }
                         }
-                    }
-                )
-            }
-        ) { padding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // Profile Header
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AuthorAvatar(
-                            name = profile.name ?: "User",
-                            avatarUrl = profile.avatarUrl,
-                            modifier = Modifier.size(80.dp)
-                        )
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column {
-                            Text(text = profile.name ?: "User", style = MaterialTheme.typography.headlineSmall)
-                            Text(text = profile.email ?: "", style = MaterialTheme.typography.bodyMedium)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Wallet: ${(profile.walletAddress ?: "").take(6)}...${(profile.walletAddress ?: "").takeLast(4)}",
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                    }
+                    )
                 }
-
-                // Bio
-                Text(text = "Bio", style = MaterialTheme.typography.titleLarge)
-                Text(text = profile.bio ?: "No bio provided.", style = MaterialTheme.typography.bodyLarge)
-
-                // Hourly Rate
-                profile.hourlyRate?.let {
-                    Text(text = "Hourly Rate", style = MaterialTheme.typography.titleLarge)
-                    Text(text = "$${it}/hr", style = MaterialTheme.typography.bodyLarge)
-                }
-
-                // Skills
-                Text(text = "Skills", style = MaterialTheme.typography.titleLarge)
-                
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    profile.skills.forEach { skill ->
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            ) { padding ->
+                BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(padding)) {
+                    val isLandscape = maxWidth > 600.dp
+                    
+                    if (isLandscape) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(24.dp)
                         ) {
-                            Text(
-                                text = skill,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
+                            // Left Column: Header, Bio, Skills
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(24.dp)
+                            ) {
+                                ProfileHeaderCard(profile)
+                                
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(text = "Bio", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                    Text(text = profile.bio ?: "No bio provided.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+
+                                profile.hourlyRate?.let {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(text = "Hourly Rate", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                                        Text(text = "$$it / hr", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text(text = "Skills", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                    FlowRow(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        profile.skills.forEach { skill ->
+                                            SkillChip(skill)
+                                        }
+                                    }
+                                }
+                                
+                                Spacer(modifier = Modifier.height(16.dp))
+                                ActionButtons(profile, isOwnProfile, onNavigateToWalletSettings, onNavigateToChat)
+                            }
+
+                            // Right Column: Professional Experience, Education
+                            Column(
+                                modifier = Modifier
+                                    .weight(1.2f)
+                                    .verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(24.dp)
+                            ) {
+                                ProfessionalSection(
+                                    title = "Work Experience",
+                                    items = profile.experience,
+                                    isOwnProfile = isOwnProfile,
+                                    onAddClick = { showEditDialog = true },
+                                    itemContent = { ExperienceItem(it) }
+                                )
+
+                                ProfessionalSection(
+                                    title = "Education",
+                                    items = profile.education,
+                                    isOwnProfile = isOwnProfile,
+                                    onAddClick = { showEditDialog = true },
+                                    itemContent = { EducationItem(it) }
+                                )
+
+                                ProfessionalSection(
+                                    title = "Certifications",
+                                    items = profile.certificates,
+                                    isOwnProfile = isOwnProfile,
+                                    onAddClick = { showEditDialog = true },
+                                    itemContent = { CertificateItem(it) }
+                                )
+                                Spacer(modifier = Modifier.height(80.dp))
+                            }
+                        }
+                    } else {
+                        // Portrait Layout (Original but refined)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(24.dp)
+                        ) {
+                            ProfileHeaderCard(profile)
+
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(text = "Bio", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                Text(text = profile.bio ?: "No bio provided.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+
+                            profile.hourlyRate?.let {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(text = "Hourly Rate", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                                    Text(text = "$$it / hr", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                                }
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(text = "Skills", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    profile.skills.forEach { skill ->
+                                        SkillChip(skill)
+                                    }
+                                }
+                            }
+
+                            ProfessionalSection(
+                                title = "Work Experience",
+                                items = profile.experience,
+                                isOwnProfile = isOwnProfile,
+                                onAddClick = { showEditDialog = true },
+                                itemContent = { ExperienceItem(it) }
                             )
+
+                            ProfessionalSection(
+                                title = "Education",
+                                items = profile.education,
+                                isOwnProfile = isOwnProfile,
+                                onAddClick = { showEditDialog = true },
+                                itemContent = { EducationItem(it) }
+                            )
+
+                            ProfessionalSection(
+                                title = "Certifications",
+                                items = profile.certificates,
+                                isOwnProfile = isOwnProfile,
+                                onAddClick = { showEditDialog = true },
+                                itemContent = { CertificateItem(it) }
+                            )
+
+                            Spacer(modifier = Modifier.height(16.dp))
+                            ActionButtons(profile, isOwnProfile, onNavigateToWalletSettings, onNavigateToChat)
+                            Spacer(modifier = Modifier.height(80.dp))
                         }
                     }
                 }
-
-                // Professional Sections
-                ProfessionalSection(
-                    title = "Work Experience",
-                    items = profile.experience,
-                    isOwnProfile = isOwnProfile,
-                    onAddClick = { /* Handled in Dialog */ },
-                    itemContent = { exp ->
-                        ExperienceItem(exp)
-                    }
-                )
-
-                ProfessionalSection(
-                    title = "Education",
-                    items = profile.education,
-                    isOwnProfile = isOwnProfile,
-                    onAddClick = { /* Handled in Dialog */ },
-                    itemContent = { edu ->
-                        EducationItem(edu)
-                    }
-                )
-
-                ProfessionalSection(
-                    title = "Certifications",
-                    items = profile.certificates,
-                    isOwnProfile = isOwnProfile,
-                    onAddClick = { /* Handled in Dialog */ },
-                    itemContent = { cert ->
-                        CertificateItem(cert)
-                    }
-                )
-
-                Spacer(modifier = Modifier.height(32.dp))
-
-                if (isOwnProfile) {
-                    Button(
-                        onClick = onNavigateToWalletSettings,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Wallet Settings")
-                    }
-                } else {
-                    Button(
-                        onClick = { onNavigateToChat(profile.id) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Message ${profile.name ?: "User"}")
-                    }
-                }
             }
-        }
 
         if (showEditDialog) {
             EditProfileDialog(
@@ -386,6 +423,98 @@ fun EditProfileDialog(
 }
 
 @Composable
+fun ProfileHeaderCard(profile: UserProfile) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        shape = MaterialTheme.shapes.large
+    ) {
+        Row(modifier = Modifier.padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            AuthorAvatar(
+                name = profile.name ?: "User",
+                avatarUrl = profile.avatarUrl,
+                modifier = Modifier.size(100.dp)
+            )
+            Spacer(modifier = Modifier.width(24.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = profile.name ?: "User",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+                Text(
+                    text = profile.email ?: "",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                    shape = CircleShape,
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                ) {
+                    Text(
+                        text = (profile.walletAddress ?: "").let { 
+                            if (it.length > 10) "${it.take(6)}...${it.takeLast(4)}" else it
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SkillChip(skill: String) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Text(
+            text = skill.uppercase(),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp
+        )
+    }
+}
+
+@Composable
+fun ActionButtons(
+    profile: UserProfile,
+    isOwnProfile: Boolean,
+    onNavigateToWalletSettings: () -> Unit,
+    onNavigateToChat: (String) -> Unit
+) {
+    if (isOwnProfile) {
+        Button(
+            onClick = onNavigateToWalletSettings,
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+            shape = MaterialTheme.shapes.medium
+        ) {
+            Text("Wallet Settings", style = MaterialTheme.typography.titleMedium)
+        }
+    } else {
+        Button(
+            onClick = { onNavigateToChat(profile.id) },
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+            shape = MaterialTheme.shapes.medium
+        ) {
+            Text("Message ${profile.name ?: "User"}", style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@Composable
 fun <T> ProfessionalSection(
     title: String,
     items: List<T>,
@@ -394,29 +523,47 @@ fun <T> ProfessionalSection(
     itemContent: @Composable (T) -> Unit
 ) {
     if (items.isNotEmpty() || isOwnProfile) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = title, style = MaterialTheme.typography.titleLarge)
+                Text(text = title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 if (isOwnProfile) {
-                    IconButton(onClick = onAddClick) {
-                        Icon(Icons.Default.Add, contentDescription = "Add $title")
+                    FilledTonalIconButton(onClick = onAddClick, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.Add, contentDescription = "Add $title", modifier = Modifier.size(20.dp))
                     }
                 }
             }
             if (items.isEmpty()) {
-                Text(
-                    text = "No details added yet.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Text(
+                        text = "No details added yet.",
+                        modifier = Modifier.padding(24.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             } else {
-                items.forEach { item ->
-                    itemContent(item)
-                    Divider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.5.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items.forEach { item ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.large,
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Box(modifier = Modifier.padding(20.dp)) {
+                                itemContent(item)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -426,18 +573,19 @@ fun <T> ProfessionalSection(
 @Composable
 fun ExperienceItem(exp: com.example.skillchain.domain.model.Experience) {
     Column {
-        Text(text = exp.title, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-        Text(text = exp.company, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+        Text(text = exp.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(text = exp.company, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         if (!exp.startDate.isNullOrBlank()) {
+            Spacer(Modifier.height(4.dp))
             Text(
-                text = "${exp.startDate} - ${if (exp.currentlyWorking) "Presently Working Here" else exp.endDate ?: ""}",
-                style = MaterialTheme.typography.labelSmall,
+                text = "${exp.startDate} - ${if (exp.currentlyWorking) "Present" else exp.endDate ?: ""}",
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         exp.description?.let {
-            Spacer(Modifier.height(4.dp))
-            Text(text = it, style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(12.dp))
+            Text(text = it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -445,12 +593,13 @@ fun ExperienceItem(exp: com.example.skillchain.domain.model.Experience) {
 @Composable
 fun EducationItem(edu: com.example.skillchain.domain.model.Education) {
     Column {
-        Text(text = edu.school, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-        edu.degree?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
+        Text(text = edu.school, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        edu.degree?.let { Text(text = it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (!edu.startDate.isNullOrBlank()) {
+            Spacer(Modifier.height(4.dp))
             Text(
                 text = "${edu.startDate} - ${edu.endDate ?: ""}",
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -460,10 +609,11 @@ fun EducationItem(edu: com.example.skillchain.domain.model.Education) {
 @Composable
 fun CertificateItem(cert: com.example.skillchain.domain.model.Certificate) {
     Column {
-        Text(text = cert.name, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-        Text(text = cert.issuingOrganization, style = MaterialTheme.typography.bodyMedium)
+        Text(text = cert.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(text = cert.issuingOrganization, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         cert.issueDate?.let {
-            Text(text = "Issued $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(4.dp))
+            Text(text = "Issued $it", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
