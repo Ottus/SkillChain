@@ -31,6 +31,9 @@ class ChatViewModel @Inject constructor(
     private val _messages = MutableStateFlow<List<Message>>(emptyList())
     val messages: StateFlow<List<Message>> = _messages.asStateFlow()
 
+    private val _isRecipientTyping = MutableStateFlow(false)
+    val isRecipientTyping: StateFlow<Boolean> = _isRecipientTyping.asStateFlow()
+
     private val _chats = MutableStateFlow<List<Chat>>(emptyList())
     val chats: StateFlow<List<Chat>> = _chats.asStateFlow()
 
@@ -60,13 +63,32 @@ class ChatViewModel @Inject constructor(
     fun loadMessages(otherUserId: String) {
         viewModelScope.launch {
             loadRecipientProfile(otherUserId)
+            observeTypingStatus(otherUserId)
             try {
-                chatRepository.getMessages(otherUserId).collect {
-                    _messages.value = it
+                chatRepository.getMessages(otherUserId).collect { newMessages ->
+                    _messages.value = newMessages
+                    // Mark last received message as read if it's from the other user
+                    newMessages.lastOrNull { it.senderId == otherUserId && !it.isRead }?.let { unread ->
+                        chatRepository.markMessageAsRead(otherUserId, unread.id)
+                    }
                 }
             } catch (e: Exception) {
                 // Silently fail or log
             }
+        }
+    }
+
+    private fun observeTypingStatus(otherUserId: String) {
+        viewModelScope.launch {
+            chatRepository.observeTypingStatus(otherUserId).collect {
+                _isRecipientTyping.value = it
+            }
+        }
+    }
+
+    fun setTypingStatus(otherUserId: String, isTyping: Boolean) {
+        viewModelScope.launch {
+            chatRepository.setTypingStatus(otherUserId, isTyping)
         }
     }
 

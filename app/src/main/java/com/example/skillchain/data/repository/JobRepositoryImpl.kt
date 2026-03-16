@@ -155,12 +155,12 @@ data class JobDto(
     val created_at: String
 ) {
     val created_at_long: Long get() = try {
-        val format = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSSSSSSSXXX", java.util.Locale.US)
-        format.parse(created_at)?.time ?: System.currentTimeMillis()
+        val normalized = created_at.replace(" ", "T")
+        java.time.OffsetDateTime.parse(normalized).toInstant().toEpochMilli()
     } catch (e: Exception) {
         try {
-             val format = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.US)
-             format.parse(created_at)?.time ?: System.currentTimeMillis()
+            val normalized = created_at.replace(" ", "T")
+            java.time.LocalDateTime.parse(normalized).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
         } catch (e2: Exception) {
             System.currentTimeMillis()
         }

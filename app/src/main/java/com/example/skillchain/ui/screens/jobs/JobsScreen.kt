@@ -24,6 +24,7 @@ import com.example.skillchain.domain.model.ContractType
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.shadow
 import com.example.skillchain.ui.components.AuthorAvatar
+import com.example.skillchain.util.DateUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -205,7 +206,7 @@ fun JobCard(job: Job, onClick: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(text = job.authorName ?: "Recruiter", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(text = "2 hours ago", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(text = DateUtils.formatTimeAgo(job.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Surface(
                     color = MaterialTheme.colorScheme.surface,

@@ -11,6 +11,7 @@ import io.github.jan.supabase.realtime.postgresChangeFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.emptyFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -87,9 +88,17 @@ class ChatRepositoryImpl @Inject constructor(
         
         val chatUsers = messages.flatMap { listOf(it.sender_id, it.receiver_id) }
             .filter { it != userId }
-            .distinct()
-        
         emit(chatUsers)
+    }
+
+    override suspend fun setTypingStatus(otherUserId: String, isTyping: Boolean) {
+        // Not implemented for Supabase yet
+    }
+
+    override fun observeTypingStatus(otherUserId: String): Flow<Boolean> = emptyFlow()
+
+    override suspend fun markMessageAsRead(otherUserId: String, messageId: String) {
+        // Not implemented for Supabase yet
     }
 }
 

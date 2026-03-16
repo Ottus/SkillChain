@@ -46,7 +46,8 @@ class FirebaseChatRepositoryImpl @Inject constructor(
                             receiverId = map["receiverId"] as? String ?: "",
                             text = map["text"] as? String ?: "",
                             timestamp = (map["timestamp"] as? Number)?.toLong() ?: 0L,
-                            type = MessageType.valueOf(map["type"] as? String ?: "TEXT")
+                            type = MessageType.valueOf(map["type"] as? String ?: "TEXT"),
+                            isRead = map["isRead"] as? Boolean ?: false
                         )
                     } catch (e: Exception) {
                         Log.e(TAG, "Error parsing message: ${e.message}")
@@ -131,6 +132,38 @@ class FirebaseChatRepositoryImpl @Inject constructor(
         
         chatsRef.addValueEventListener(listener)
         awaitClose { chatsRef.removeEventListener(listener) }
+    }
+
+    override suspend fun setTypingStatus(otherUserId: String, isTyping: Boolean) {
+        val currentUserId = auth.currentSessionOrNull()?.user?.id ?: return
+        val chatId = getChatId(currentUserId, otherUserId)
+        database.getReference("chats").child(chatId).child("typing").child(currentUserId).setValue(isTyping).await()
+    }
+
+    override fun observeTypingStatus(otherUserId: String): Flow<Boolean> = callbackFlow {
+        val currentUserId = auth.currentSessionOrNull()?.user?.id ?: run {
+            trySend(false)
+            return@callbackFlow
+        }
+        val chatId = getChatId(currentUserId, otherUserId)
+        val typingRef = database.getReference("chats").child(chatId).child("typing").child(otherUserId)
+        
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                trySend(snapshot.getValue(Boolean::class.java) ?: false)
+            }
+            override fun onCancelled(error: DatabaseError) {
+                trySend(false)
+            }
+        }
+        typingRef.addValueEventListener(listener)
+        awaitClose { typingRef.removeEventListener(listener) }
+    }
+
+    override suspend fun markMessageAsRead(otherUserId: String, messageId: String) {
+        val currentUserId = auth.currentSessionOrNull()?.user?.id ?: return
+        val chatId = getChatId(currentUserId, otherUserId)
+        database.getReference("chats").child(chatId).child("messages").child(messageId).child("isRead").setValue(true).await()
     }
 
     private fun getChatId(u1: String, u2: String): String {

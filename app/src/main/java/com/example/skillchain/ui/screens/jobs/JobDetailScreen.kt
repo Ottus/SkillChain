@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.skillchain.domain.model.Job
 import com.example.skillchain.ui.components.AuthorAvatar
+import com.example.skillchain.util.DateUtils
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -134,7 +135,7 @@ fun JobDetailScreen(
                                 )
                             }
                             Text(
-                                text = "• Posted 2 days ago",
+                                text = "• Posted ${DateUtils.formatTimeAgo(job.createdAt)}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
