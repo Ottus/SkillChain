@@ -10,7 +10,10 @@ sealed interface Screen {
     data object SignUp : Screen
 
     @Serializable
-    data object Home : Screen
+    data class Home(val postId: String? = null) : Screen
+
+    @Serializable
+    data object Notifications : Screen
 
     @Serializable
     data object Discover : Screen

@@ -10,9 +10,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
+import com.example.skillchain.ui.screens.notifications.NotificationViewModel
 import com.example.skillchain.domain.model.Post
 import com.example.skillchain.ui.components.PostCard
 import com.example.skillchain.ui.components.AuthorAvatar
@@ -30,13 +32,25 @@ import coil.compose.AsyncImage
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeFeedScreen(
-    viewModel: HomeFeedViewModel = hiltViewModel()
+    initialPostId: String? = null,
+    onNotificationsClick: () -> Unit,
+    viewModel: HomeFeedViewModel = hiltViewModel(),
+    notificationViewModel: NotificationViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val unreadCount by notificationViewModel.unreadCount.collectAsState()
+    
     var showCreatePost by remember { mutableStateOf(false) }
     var commentingPostId by remember { mutableStateOf<String?>(null) }
     var showLikersPostId by remember { mutableStateOf<String?>(null) }
-    var showCommentsPostId by remember { mutableStateOf<String?>(null) }
+    var showCommentsPostId by remember { mutableStateOf(initialPostId) }
+    
+    // If showCommentsPostId is set initially, fetch comments
+    LaunchedEffect(initialPostId) {
+        if (initialPostId != null) {
+            viewModel.fetchComments(initialPostId)
+        }
+    }
     
     val likers by viewModel.likers.collectAsState()
     val comments by viewModel.postComments.collectAsState()
@@ -45,6 +59,21 @@ fun HomeFeedScreen(
         topBar = {
             TopAppBar(
                 title = { Text("SkillChain", fontWeight = FontWeight.Bold) },
+                actions = {
+                    IconButton(onClick = onNotificationsClick) {
+                        BadgedBox(
+                            badge = {
+                                if (unreadCount > 0) {
+                                    Badge {
+                                        Text(unreadCount.toString())
+                                    }
+                                }
+                            }
+                        ) {
+                            Icon(Icons.Default.Notifications, contentDescription = "Notifications")
+                        }
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
                     titleContentColor = MaterialTheme.colorScheme.onSurface

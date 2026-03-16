@@ -28,6 +28,8 @@ import com.example.skillchain.domain.repository.JobRepository
 import com.example.skillchain.data.repository.JobRepositoryImpl
 import com.example.skillchain.domain.repository.ProfileRepository
 import com.example.skillchain.data.repository.ProfileRepositoryImpl
+import com.example.skillchain.domain.repository.NotificationRepository
+import com.example.skillchain.data.repository.NotificationRepositoryImpl
 import javax.inject.Singleton
 
 @Module
@@ -47,6 +49,13 @@ object SupabaseModule {
             }
             install(Realtime)
             install(Storage)
+            
+            defaultSerializer = io.github.jan.supabase.serializer.KotlinXSerializer(kotlinx.serialization.json.Json {
+                ignoreUnknownKeys = true
+                encodeDefaults = true
+                isLenient = true
+                coerceInputValues = true
+            })
         }
     }
 
@@ -103,4 +112,12 @@ object SupabaseModule {
         postgrest: Postgrest,
         auth: Auth
     ): JobRepository = JobRepositoryImpl(postgrest, auth)
+
+    @Provides
+    @Singleton
+    fun provideNotificationRepository(
+        postgrest: Postgrest,
+        auth: Auth,
+        realtime: Realtime
+    ): NotificationRepository = NotificationRepositoryImpl(postgrest, auth, realtime)
 }

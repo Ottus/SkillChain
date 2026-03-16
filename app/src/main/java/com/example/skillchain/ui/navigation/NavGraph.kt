@@ -14,6 +14,7 @@ import com.example.skillchain.ui.screens.chat.ChatDetailScreen
 import com.example.skillchain.ui.screens.search.DiscoverScreen
 import com.example.skillchain.ui.screens.profile.ProfileScreen
 import com.example.skillchain.ui.screens.wallet.WalletSettingsScreen
+import com.example.skillchain.ui.screens.notifications.NotificationScreen
 import com.solana.mobilewalletadapter.clientlib.ActivityResultSender
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -34,12 +35,12 @@ fun SkillChainNavGraph(
     
     NavHost(
         navController = navController,
-        startDestination = if (currentUser != null) Screen.Home else Screen.Login
+        startDestination = if (currentUser != null) Screen.Home() else Screen.Login
     ) {
         composable<Screen.Login> {
             LoginScreen(
                 onSuccess = {
-                    navController.navigate(Screen.Home) {
+                    navController.navigate(Screen.Home()) {
                         popUpTo(Screen.Login) { inclusive = true }
                     }
                 },
@@ -52,14 +53,28 @@ fun SkillChainNavGraph(
             SignUpScreen(
                 intentSender = intentSender,
                 onSuccess = {
-                    navController.navigate(Screen.Home) {
+                    navController.navigate(Screen.Home()) {
                         popUpTo(Screen.SignUp) { inclusive = true }
                     }
                 }
             )
         }
-        composable<Screen.Home> {
-            HomeFeedScreen()
+        composable<Screen.Home> { backStackEntry ->
+            val home: Screen.Home = backStackEntry.toRoute()
+            HomeFeedScreen(
+                initialPostId = home.postId,
+                onNotificationsClick = {
+                    navController.navigate(Screen.Notifications)
+                }
+            )
+        }
+        composable<Screen.Notifications> {
+            NotificationScreen(
+                onBackClick = { navController.popBackStack() },
+                onNotificationClick = { postId, _ ->
+                    navController.navigate(Screen.Home(postId))
+                }
+            )
         }
         composable<Screen.Discover> {
             DiscoverScreen(

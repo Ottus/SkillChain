@@ -23,7 +23,7 @@ data class BottomNavItem(
 )
 
 val bottomNavItems = listOf(
-    BottomNavItem("Home", Icons.Default.Home, Screen.Home),
+    BottomNavItem("Home", Icons.Default.Home, Screen.Home()),
     BottomNavItem("Discover", Icons.Default.Search, Screen.Discover),
     BottomNavItem("Jobs", Icons.Default.Work, Screen.Jobs),
     BottomNavItem("Chat", Icons.Default.Chat, Screen.ChatList),
