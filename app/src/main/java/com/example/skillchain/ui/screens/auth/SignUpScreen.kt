@@ -18,6 +18,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.skillchain.ui.screens.wallet.WalletViewModel
 import com.solana.mobilewalletadapter.clientlib.ActivityResultSender
+import android.os.PowerManager
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.ui.text.style.TextAlign
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -29,6 +34,9 @@ fun SignUpScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val walletState by walletViewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+    val isPowerSaveMode = powerManager.isPowerSaveMode
 
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -50,6 +58,31 @@ fun SignUpScreen(
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            if (isPowerSaveMode) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = MaterialTheme.shapes.medium
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Warning,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = "Power Saving Mode detected! This may block your wallet connection. Please turn it off in Settings.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+            }
+
             Text(
                 text = "Create Account",
                 style = MaterialTheme.typography.headlineLarge,
@@ -161,6 +194,22 @@ fun SignUpScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Text("Connect Solana Wallet", style = MaterialTheme.typography.titleSmall)
                     }
+                }
+            }
+
+            walletState.error?.let {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
+                    shape = MaterialTheme.shapes.small
+                ) {
+                    Text(
+                        text = "Wallet Error: $it",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(8.dp),
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
 

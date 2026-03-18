@@ -60,25 +60,41 @@ class WalletViewModel @Inject constructor(
     private var lastAttemptedAmount: Double = 0.0
 
     fun connectWallet(sender: ActivityResultSender) {
+        if (_uiState.value.isLoading) {
+            android.util.Log.w("WalletViewModel", "connectWallet called while already loading, ignoring.")
+            return
+        }
+
+        android.util.Log.d("WalletViewModel", "connectWallet initiated...")
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            _uiState.update { it.copy(isLoading = true, error = null) }
             when (val result = walletManager.connect(sender)) {
                 is ConnectionResult.Success -> {
-                    _uiState.value = _uiState.value.copy(
+                    android.util.Log.d("WalletViewModel", "Connection successful! Capture processing for address: ${result.address}")
+                    _uiState.update { it.copy(
                         address = result.address,
                         authToken = result.authToken,
-                        isLoading = false
-                    )
+                        isLoading = false,
+                        error = null
+                    ) }
+                    android.util.Log.d("WalletViewModel", "State updated with address. Now fetching balance...")
                     fetchBalance(result.address)
                     fetchTransactions(result.address)
                     syncProfileWallet(result.address)
                 }
-
                 is ConnectionResult.Error -> {
-                    _uiState.value = _uiState.value.copy(
-                        error = result.message,
-                        isLoading = false
-                    )
+                    android.util.Log.e("WalletViewModel", "Connection failed with error: ${result.message}")
+                    val displayError = if (result.message.contains("Connection refused", ignoreCase = true) || 
+                                     result.message.contains("ECONNREFUSED", ignoreCase = true)) {
+                        "Connection refused. Please ensure your wallet app (Phantom/Solflare) is open and unlocked."
+                    } else if (result.message.contains("Broken pipe", ignoreCase = true)) {
+                        "Connection lost (Broken pipe). Your phone may be freezing the app. Please turn off Power Saving."
+                    } else if (result.message.contains("cancelled", ignoreCase = true) && result.message.contains("association", ignoreCase = true)) {
+                        "Connection cancelled by wallet (Phantom). Try unlocking Phantom first or check if SkillChain is whitelisted in Phantom's Settings > Connected Apps."
+                    } else {
+                        result.message
+                    }
+                    _uiState.update { it.copy(error = displayError, isLoading = false) }
                 }
             }
         }

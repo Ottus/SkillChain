@@ -101,61 +101,48 @@ class PostRepositoryImpl @Inject constructor(
 
         // Extract mentions (@Username) from the comment content
         val mentions = Regex("@(\\w+)").findAll(content).map { it.groupValues[1] }.toList()
-        android.util.Log.d("Mentions", "Processing comment: '$content'")
-        android.util.Log.d("Mentions", "Detected mention tags: $mentions")
         
         if (mentions.isNotEmpty()) {
             try {
-                // Fetch all profiles to find matches (DiscoverScreen style)
-                val profiles = postgrest["profiles"].select().decodeList<com.example.skillchain.domain.model.UserProfile>()
-                android.util.Log.d("Mentions", "Searching through ${profiles.size} available profiles")
+                // Fetch profiles to match mentions
+                val profiles = postgrest["profiles"].select().decodeList<Map<String, JsonElement>>()
 
                 val mentionedUsers = profiles.filter { profile ->
-                    val fullName = profile.name ?: ""
+                    val profileId = profile["id"]?.jsonPrimitive?.contentOrNull ?: ""
+                    val fullName = profile["name"]?.jsonPrimitive?.contentOrNull ?: ""
+                    val email = profile["email"]?.jsonPrimitive?.contentOrNull ?: ""
+                    val emailPrefix = email.substringBefore("@")
                     val flatName = fullName.replace(" ", "").trim()
-                    val emailPrefix = profile.email?.substringBefore("@") ?: ""
                     
                     val isMatch = mentions.any { tag ->
                         tag.equals(flatName, ignoreCase = true) || 
                         tag.equals(fullName, ignoreCase = true) ||
                         tag.equals(emailPrefix, ignoreCase = true)
                     }
-                    
-                    if (isMatch) {
-                        android.util.Log.d("Mentions", "MATCH FOUND: Tag matches profile: ${profile.id} (Name: '$fullName', Email: '${profile.email}')")
-                    }
                     isMatch
                 }
 
-                android.util.Log.d("Mentions", "Total unique users to notify: ${mentionedUsers.size}")
-
-                mentionedUsers.forEach { targetUser ->
-                    if (targetUser.id != userId) {
-                        val notificationData = mapOf(
-                            "user_id" to targetUser.id,
-                            "sender_id" to userId,
-                            "post_id" to postId,
-                            "comment_id" to commentResponse.id,
-                            "content" to "mentioned you in a comment: $content",
-                            "is_read" to false
-                        )
-                        
+                mentionedUsers.forEach { targetProfile ->
+                    val targetUserId = targetProfile["id"]?.jsonPrimitive?.contentOrNull
+                    if (targetUserId != null && targetUserId != userId) {
                         try {
-                            android.util.Log.d("Mentions", "Attempting DB insert for user ${targetUser.id}...")
-                            postgrest["notifications"].insert(notificationData)
-                            android.util.Log.d("Mentions", "DB Insert SUCCESS for user ${targetUser.id}")
+                            val notificationDto = NotificationInsertDto(
+                                user_id = targetUserId,
+                                sender_id = userId,
+                                post_id = postId,
+                                comment_id = commentResponse.id,
+                                content = "mentioned you in a comment: $content",
+                                is_read = false
+                            )
+                            postgrest["notifications"].insert(notificationDto)
                         } catch (e: Exception) {
-                            android.util.Log.e("Mentions", "DB Insert FAILED for user ${targetUser.id}", e)
+                            android.util.Log.e("Mentions", "Failed to insert notification for $targetUserId: ${e.message}")
                         }
-                    } else {
-                        android.util.Log.d("Mentions", "Skipping notification for self-mention (User: ${targetUser.id})")
                     }
                 }
             } catch (e: Exception) {
-                android.util.Log.e("Mentions", "CRITICAL ERROR in mention processing", e)
+                android.util.Log.e("Mentions", "Error in mention processing: ${e.message}")
             }
-        } else {
-            android.util.Log.d("Mentions", "Abandoning: No '@' mentions found.")
         }
     }
 
@@ -240,4 +227,14 @@ data class CommentDto(
     val post_id: String,
     val content: String,
     val created_at: String? = null
+)
+
+@kotlinx.serialization.Serializable
+data class NotificationInsertDto(
+    val user_id: String,
+    val sender_id: String,
+    val post_id: String,
+    val comment_id: String,
+    val content: String,
+    val is_read: Boolean
 )

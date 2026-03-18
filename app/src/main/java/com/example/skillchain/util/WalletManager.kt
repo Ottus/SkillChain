@@ -7,6 +7,7 @@ import com.solana.mobilewalletadapter.clientlib.MobileWalletAdapter
 import com.solana.mobilewalletadapter.clientlib.ConnectionIdentity
 import com.solana.mobilewalletadapter.clientlib.TransactionResult
 import com.solana.mobilewalletadapter.clientlib.protocol.MobileWalletAdapterClient
+import com.solana.mobilewalletadapter.clientlib.RpcCluster
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.ktor.client.HttpClient
 import io.ktor.client.request.post
@@ -29,8 +30,8 @@ class WalletManager @Inject constructor(
 ) {
     companion object {
         private val IDENTITY = ConnectionIdentity(
-            identityUri = Uri.parse("https://skillchain.app/"),
-            iconUri = Uri.parse("https://skillchain.app/favicon.ico"),
+            identityUri = Uri.parse("https://skillchain.app"),
+            iconUri = Uri.parse("favicon.ico"),
             identityName = "SkillChain"
         )
     }
@@ -38,33 +39,51 @@ class WalletManager @Inject constructor(
     private val walletAdapter = MobileWalletAdapter(IDENTITY)
 
     suspend fun connect(sender: ActivityResultSender): ConnectionResult = withContext(Dispatchers.IO) {
+        val startTime = System.currentTimeMillis()
+        android.util.Log.d("WalletManager", "Starting connect process at $startTime ms")
         try {
+            android.util.Log.d("WalletManager", "Calling walletAdapter.transact (intent trigger)...")
             val result = walletAdapter.transact(sender) {
                 authorize(
                     identityUri = IDENTITY.identityUri!!,
                     iconUri = IDENTITY.iconUri!!,
-                    identityName = IDENTITY.identityName
+                    identityName = IDENTITY.identityName,
+                    rpcCluster = RpcCluster.Devnet
                 )
             }
 
+            android.util.Log.d("WalletManager", "Transact result received: ${result}")
             when (result) {
                 is TransactionResult.Success -> {
                     val authResult = result.payload
+                    android.util.Log.d("WalletManager", "TransactionResult.Success payload: $authResult")
                     val account = authResult.accounts.firstOrNull()
                     if (account != null) {
+                        val address = org.sol4k.PublicKey(account.publicKey).toBase58()
+                        android.util.Log.d("WalletManager", "Capture successful for address: $address")
                         ConnectionResult.Success(
-                            address = Base58.encode(account.publicKey),
+                            address = address,
                             authToken = authResult.authToken
                         )
                     } else {
+                        android.util.Log.e("WalletManager", "Success but no accounts returned")
                         ConnectionResult.Error("No accounts returned by wallet")
                     }
                 }
-                is TransactionResult.Failure -> ConnectionResult.Error(result.message)
-                is TransactionResult.NoWalletFound -> ConnectionResult.Error("No wallet found")
+                is TransactionResult.Failure -> {
+                    android.util.Log.e("WalletManager", "TransactionResult.Failure: ${result.message}")
+                    ConnectionResult.Error(result.message)
+                }
+                is TransactionResult.NoWalletFound -> {
+                    android.util.Log.e("WalletManager", "TransactionResult.NoWalletFound")
+                    ConnectionResult.Error("No wallet found")
+                }
             }
         } catch (e: Exception) {
+            android.util.Log.e("WalletManager", "CRITICAL: Connect process thrown exception: ${e.message}", e)
             ConnectionResult.Error("Connection aborted: ${e.message}")
+        } finally {
+            android.util.Log.d("WalletManager", "Connect process finished.")
         }
     }
 
@@ -85,7 +104,8 @@ class WalletManager @Inject constructor(
                 authorize(
                     identityUri = IDENTITY.identityUri!!,
                     iconUri = IDENTITY.iconUri!!,
-                    identityName = IDENTITY.identityName
+                    identityName = IDENTITY.identityName,
+                    rpcCluster = RpcCluster.Devnet
                 )
             }
             signAndSendTransactions(arrayOf(transaction))
@@ -183,7 +203,8 @@ class WalletManager @Inject constructor(
                     val res = authorize(
                         identityUri = IDENTITY.identityUri!!,
                         iconUri = IDENTITY.iconUri!!,
-                        identityName = IDENTITY.identityName
+                        identityName = IDENTITY.identityName,
+                        rpcCluster = RpcCluster.Devnet
                     )
                     android.util.Log.d("WalletManager", "Authorize took ${System.currentTimeMillis() - startTime}ms")
                     finalAuthToken = res.authToken
@@ -195,14 +216,15 @@ class WalletManager @Inject constructor(
                 val res = authorize(
                     identityUri = IDENTITY.identityUri!!,
                     iconUri = IDENTITY.iconUri!!,
-                    identityName = IDENTITY.identityName
+                    identityName = IDENTITY.identityName,
+                    rpcCluster = RpcCluster.Devnet
                 )
                 finalAuthToken = res.authToken
                 res.accounts
             }
 
             android.util.Log.d("WalletManager", "Auth successful, building tx...")
-            val fromAddress = Base58.encode(accounts.first().publicKey)
+            val fromAddress = org.sol4k.PublicKey(accounts.first().publicKey).toBase58()
             val txBytes = createTransferTransaction(
                 fromPublicKey = fromAddress,
                 toPublicKey = toAddress,
@@ -212,7 +234,7 @@ class WalletManager @Inject constructor(
 
             android.util.Log.d("WalletManager", "Sending signAndSendTransactions request (size: ${txBytes.size})")
             val signRes = signAndSendTransactions(arrayOf(txBytes))
-            android.util.Log.d("WalletManager", "Transaction sent successfully!")
+            android.util.Log.d("WalletManager", "Transaction sent successfully! (Signature present: ${signRes.signatures.isNotEmpty()})")
             DirectPaymentResult.Success(signRes, finalAuthToken!!, fromAddress)
         }
     }

@@ -94,8 +94,8 @@ dependencies {
     ksp(libs.room.compiler)
 
     // Solana
-    implementation("com.solanamobile:mobile-wallet-adapter-clientlib:2.0.8")
-    implementation("com.solanamobile:mobile-wallet-adapter-clientlib-ktx:2.0.8")
+    implementation("com.solanamobile:mobile-wallet-adapter-clientlib:2.1.0")
+    implementation("com.solanamobile:mobile-wallet-adapter-clientlib-ktx:2.1.0")
     implementation(libs.sol4k)
 
     // Firebase
