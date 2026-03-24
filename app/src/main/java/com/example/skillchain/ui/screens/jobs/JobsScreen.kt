@@ -213,7 +213,7 @@ fun JobCard(job: Job, onClick: () -> Unit) {
                     shape = MaterialTheme.shapes.extraSmall
                 ) {
                     Text(
-                        text = "REMOTE",
+                        text = job.operationMode.name,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold
@@ -253,7 +253,7 @@ fun JobCard(job: Job, onClick: () -> Unit) {
                         )
                     }
                     Text(
-                        text = " / week",
+                        text = " ${job.salaryScale}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -128,7 +128,7 @@ fun JobDetailScreen(
                                 shape = MaterialTheme.shapes.extraSmall
                             ) {
                                 Text(
-                                    text = "REMOTE",
+                                    text = job.operationMode.name,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold
@@ -204,7 +204,7 @@ fun JobDetailScreen(
                                         fontWeight = FontWeight.ExtraBold
                                     )
                                     Text(
-                                        text = " / week",
+                                        text = " ${job.salaryScale}",
                                         modifier = Modifier.padding(bottom = 6.dp, start = 4.dp),
                                         style = MaterialTheme.typography.titleMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
