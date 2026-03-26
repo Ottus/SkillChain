@@ -42,6 +42,9 @@ fun ProfileScreen(
     val uiState by viewModel.uiState.collectAsState()
     val isOwnProfile = userId == null || userId == viewModel.currentUserId
     var showEditDialog by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     LaunchedEffect(userId) {
         viewModel.loadProfile(userId)
@@ -56,24 +59,10 @@ fun ProfileScreen(
         is ProfileUiState.Success -> {
             val profile = state.profile
             Scaffold(
-                topBar = {
-                    TopAppBar(
-                        title = { Text(if (isOwnProfile) "My Profile" else "User Profile") },
-                        actions = {
-                            if (isOwnProfile) {
-                                IconButton(onClick = { viewModel.signOut() }) {
-                                    Icon(
-                                        imageVector = Icons.Default.ExitToApp,
-                                        contentDescription = "Logout"
-                                    )
-                                }
-                                IconButton(onClick = { showEditDialog = true }) {
-                                    Icon(Icons.Default.Edit, contentDescription = "Edit")
-                                }
-                            }
                         }
                     )
-                }
+                },
+                snackbarHost = { SnackbarHost(snackbarHostState) }
             ) { padding ->
                 BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(padding)) {
                     val isLandscape = maxWidth > 600.dp
@@ -92,7 +81,17 @@ fun ProfileScreen(
                                     .verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(24.dp)
                             ) {
-                                ProfileHeaderCard(profile)
+                                ProfileHeaderCard(
+                                    profile = profile,
+                                    onCopyAddress = { address ->
+                                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                        val clip = android.content.ClipData.newPlainText("Wallet Address", address)
+                                        clipboard.setPrimaryClip(clip)
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar("Address copied to clipboard")
+                                        }
+                                    }
+                                )
                                 
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(text = "Bio", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -165,7 +164,17 @@ fun ProfileScreen(
                                 .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(24.dp)
                         ) {
-                            ProfileHeaderCard(profile)
+                                ProfileHeaderCard(
+                                    profile = profile,
+                                    onCopyAddress = { address ->
+                                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                        val clip = android.content.ClipData.newPlainText("Wallet Address", address)
+                                        clipboard.setPrimaryClip(clip)
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar("Address copied to clipboard")
+                                        }
+                                    }
+                                )
 
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(text = "Bio", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -422,8 +431,11 @@ fun EditProfileDialog(
     )
 }
 
-@Composable
-fun ProfileHeaderCard(profile: UserProfile) {
+ @Composable
+fun ProfileHeaderCard(
+    profile: UserProfile,
+    onCopyAddress: (String) -> Unit = {}
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -453,6 +465,7 @@ fun ProfileHeaderCard(profile: UserProfile) {
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Surface(
+                    onClick = { profile.walletAddress?.let { onCopyAddress(it) } },
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
                     shape = CircleShape,
                     border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
