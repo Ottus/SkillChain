@@ -45,7 +45,9 @@ fun SkillChainNavigationBar(navController: NavController) {
                 selected = isSelected,
                 onClick = {
                     navController.navigate(item.route) {
-                        popUpTo(navController.graph.startDestinationId) {
+                        // Use type-safe popUpTo to avoid SerializationException
+                        // caused by the old int-based startDestinationId API
+                        popUpTo<Screen.Home> {
                             saveState = true
                         }
                         launchSingleTop = true

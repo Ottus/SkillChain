@@ -18,9 +18,7 @@ import io.ktor.http.contentType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
-import org.sol4k.Transaction
 import org.sol4k.PublicKey
-import org.sol4k.instruction.TransferInstruction
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -116,7 +114,15 @@ class WalletManager @Inject constructor(
      * Fetches a recent blockhash from the Solana Devnet RPC.
      */
     suspend fun fetchRecentBlockhash(): String = withContext(Dispatchers.IO) {
-        val client = HttpClient(io.ktor.client.engine.okhttp.OkHttp) // OkHttp already used
+        val client = HttpClient(io.ktor.client.engine.okhttp.OkHttp) {
+            engine {
+                config {
+                    connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+                    readTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+                    writeTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+                }
+            }
+        }
         try {
             android.util.Log.d("WalletManager", "Fetching recent blockhash...")
             val response = client.post("https://api.devnet.solana.com") {
@@ -149,22 +155,83 @@ class WalletManager @Inject constructor(
         lamports: Long,
         recentBlockhash: String
     ): ByteArray {
-        android.util.Log.d("WalletManager", "Building tx with sol4k: from=$fromPublicKey, to=$toPublicKey, lamports=$lamports")
-        
-        val transaction = Transaction(
-            recentBlockhash = recentBlockhash,
-            instructions = listOf(
-                TransferInstruction(
-                    from = PublicKey(fromPublicKey),
-                    to = PublicKey(toPublicKey),
-                    lamports = lamports
-                )
-            ),
-            feePayer = PublicKey(fromPublicKey)
+        android.util.Log.d("WalletManager", "Building tx: from=$fromPublicKey to=$toPublicKey lamports=$lamports blockhash=$recentBlockhash")
+
+        // Decode keys and blockhash from Base58
+        val fromKeyBytes  = Base58.decode(fromPublicKey)
+        val toKeyBytes    = Base58.decode(toPublicKey)
+        val blockhashBytes = Base58.decode(recentBlockhash)
+        // SystemProgram address = 11111111111111111111111111111111
+        val systemProgramBytes = ByteArray(32) // 32 zero bytes
+
+        // ─── Build the Solana transaction message ───────────────────────────
+        // Spec: https://docs.solana.com/developing/programming-model/transactions
+        //
+        // Message layout:
+        //   [3 bytes] header: numRequiredSigners=1, numReadonlySigned=0, numReadonlyUnsigned=1
+        //   [compact-u16 + accounts] account keys: feePayer, to, SystemProgram
+        //   [32 bytes] recent blockhash
+        //   [compact-u16 + instructions] instructions
+
+        // Header (3 bytes)
+        val header = byteArrayOf(
+            0x01,  // numRequiredSignatures = 1 (feePayer)
+            0x00,  // numReadonlySignedAccounts = 0
+            0x01   // numReadonlyUnsignedAccounts = 1 (SystemProgram is readonly)
         )
 
-        // Serialize for MWA: sol4k's serialize() returns the message + empty signature space
-        return transaction.serialize()
+        // Account keys: [from, to, SystemProgram] — 3 accounts
+        val numAccounts = compactU16(3)
+        val accountKeys = numAccounts + fromKeyBytes + toKeyBytes + systemProgramBytes
+
+        // Recent blockhash (32 bytes)
+
+        // SystemProgram Transfer instruction:
+        //   programIdIndex = 2 (SystemProgram = 3rd account)
+        //   accounts = [0, 1] (from=index0, to=index1)
+        //   data = [2, 0, 0, 0] (instruction index 2 = Transfer) + lamports as little-endian u64
+        val instructionData = byteArrayOf(2, 0, 0, 0) + lamports.toLittleEndianBytes()
+
+        val instruction =
+            byteArrayOf(0x02) +              // programIdIndex = 2
+            compactU16(2) +                  // num accounts in instruction
+            byteArrayOf(0x00, 0x01) +        // account indices: from=0, to=1
+            compactU16(instructionData.size) + // data length
+            instructionData
+
+        val numInstructions = compactU16(1)
+        val message = header + accountKeys + blockhashBytes + numInstructions + instruction
+
+        // ─── Build full wire-format transaction ─────────────────────────────
+        // Wire format: [compact-u16 sig count=1][64 zero bytes sig slot][message]
+        val sigCount = compactU16(1)          // 1 signature slot
+        val emptySig = ByteArray(64)           // 64 zero bytes
+        val wireFormat = sigCount + emptySig + message
+
+        android.util.Log.d("WalletManager", "Built wire-format tx: ${wireFormat.size} bytes (msg=${message.size})")
+        return wireFormat
+    }
+
+    /** Encode an unsigned integer as Solana compact-u16 */
+    private fun compactU16(value: Int): ByteArray {
+        if (value < 0x80) return byteArrayOf(value.toByte())
+        if (value < 0x4000) return byteArrayOf(
+            ((value and 0x7F) or 0x80).toByte(),
+            (value shr 7).toByte()
+        )
+        return byteArrayOf(
+            ((value and 0x7F) or 0x80).toByte(),
+            (((value shr 7) and 0x7F) or 0x80).toByte(),
+            (value shr 14).toByte()
+        )
+    }
+
+    /** Encode a Long as 8-byte little-endian */
+    private fun Long.toLittleEndianBytes(): ByteArray {
+        val buf = ByteArray(8)
+        var v = this
+        for (i in 0 until 8) { buf[i] = (v and 0xFF).toByte(); v = v shr 8 }
+        return buf
     }
 
     suspend fun sendDirectPayment(
@@ -173,46 +240,44 @@ class WalletManager @Inject constructor(
         toAddress: String,
         amountLamports: Long
     ): TransactionResult<DirectPaymentResult> = withContext(Dispatchers.IO) {
-        android.util.Log.d("WalletManager", "Initiating direct payment to $toAddress")
-        
+        android.util.Log.d("WalletManager", "Initiating direct payment to $toAddress for $amountLamports lamports")
+
+        // Fetch blockhash BEFORE opening the MWA session.
+        // Fetching it inside the transact block caused the devnet RPC timeout (~87s)
+        // to kill the wallet WebSocket session before the transaction could be sent.
+        // Auth is fast (<2s in practice), so a fresh blockhash is safe to use.
+        android.util.Log.d("WalletManager", "Fetching blockhash before MWA session...")
         val blockhash = fetchRecentBlockhash()
-        
+        android.util.Log.d("WalletManager", "Blockhash obtained: $blockhash")
+
         walletAdapter.transact(sender) {
-            android.util.Log.d("WalletManager", "MWA transact block started")
+            android.util.Log.d("WalletManager", "MWA transact block started — authenticating...")
             var finalAuthToken: String? = null
-            
-            // Helpful for wallets to know we want Devnet
-            // Usage depends on library version, but often handled via the request context
-            
+
             val accounts = try {
                 if (authToken != null) {
                     android.util.Log.d("WalletManager", "Attempting reauthorize...")
-                    val startTime = System.currentTimeMillis()
                     val res = reauthorize(
                         identityUri = IDENTITY.identityUri!!,
                         iconUri = IDENTITY.iconUri!!,
                         identityName = IDENTITY.identityName,
                         authToken = authToken
                     )
-                    android.util.Log.d("WalletManager", "Reauthorize took ${System.currentTimeMillis() - startTime}ms")
                     finalAuthToken = res.authToken
                     res.accounts
                 } else {
                     android.util.Log.d("WalletManager", "Attempting authorize...")
-                    val startTime = System.currentTimeMillis()
                     val res = authorize(
                         identityUri = IDENTITY.identityUri!!,
                         iconUri = IDENTITY.iconUri!!,
                         identityName = IDENTITY.identityName,
                         rpcCluster = RpcCluster.Devnet
                     )
-                    android.util.Log.d("WalletManager", "Authorize took ${System.currentTimeMillis() - startTime}ms")
                     finalAuthToken = res.authToken
                     res.accounts
                 }
             } catch (e: Exception) {
-                android.util.Log.e("WalletManager", "Auth/Reauth failed: ${e.message}")
-                android.util.Log.d("WalletManager", "Fallback to fresh authorize...")
+                android.util.Log.e("WalletManager", "Auth/Reauth failed: ${e.message} — falling back to fresh authorize")
                 val res = authorize(
                     identityUri = IDENTITY.identityUri!!,
                     iconUri = IDENTITY.iconUri!!,
@@ -223,18 +288,21 @@ class WalletManager @Inject constructor(
                 res.accounts
             }
 
-            android.util.Log.d("WalletManager", "Auth successful, building tx...")
             val fromAddress = org.sol4k.PublicKey(accounts.first().publicKey).toBase58()
+            android.util.Log.d("WalletManager", "Auth successful. Sender: $fromAddress")
+
             val txBytes = createTransferTransaction(
                 fromPublicKey = fromAddress,
                 toPublicKey = toAddress,
                 lamports = amountLamports,
                 recentBlockhash = blockhash
             )
+            android.util.Log.d("WalletManager", "Transaction built (${txBytes.size} bytes). Requesting wallet to sign & send...")
 
-            android.util.Log.d("WalletManager", "Sending signAndSendTransactions request (size: ${txBytes.size})")
             val signRes = signAndSendTransactions(arrayOf(txBytes))
-            android.util.Log.d("WalletManager", "Transaction sent successfully! (Signature present: ${signRes.signatures.isNotEmpty()})")
+            val sigCount = signRes.signatures.size
+            android.util.Log.d("WalletManager", "signAndSendTransactions returned $sigCount signature(s)")
+
             DirectPaymentResult.Success(signRes, finalAuthToken!!, fromAddress)
         }
     }

@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -59,6 +60,21 @@ fun ProfileScreen(
         is ProfileUiState.Success -> {
             val profile = state.profile
             Scaffold(
+                topBar = {
+                    TopAppBar(
+                        title = { Text(if (isOwnProfile) "My Profile" else "User Profile") },
+                        actions = {
+                            if (isOwnProfile) {
+                                IconButton(onClick = { viewModel.signOut() }) {
+                                    Icon(
+                                        imageVector = Icons.Default.ExitToApp,
+                                        contentDescription = "Logout"
+                                    )
+                                }
+                                IconButton(onClick = { showEditDialog = true }) {
+                                    Icon(Icons.Default.Edit, contentDescription = "Edit")
+                                }
+                            }
                         }
                     )
                 },

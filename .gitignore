@@ -8,9 +8,19 @@
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
 .DS_Store
+# Build artifacts
 /build
 /captures
 .externalNativeBuild
 .cxx
+*.apk
+*.dex
+
+# Local properties
 local.properties
+
+# Logs
+*.log
+
+# Secrets (already in your list)
 google-services.json
