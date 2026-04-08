@@ -134,4 +134,8 @@ class AuthRepositoryImpl @Inject constructor(
             }
         }
     }
+
+    override suspend fun sendPasswordResetEmail(email: String) {
+        auth.resetPasswordForEmail(email)
+    }
 }

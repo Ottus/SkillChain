@@ -12,7 +12,8 @@ import javax.inject.Inject
 data class AuthUiState(
     val isLoading: Boolean = false,
     val error: String? = null,
-    val isSuccess: Boolean = false
+    val isSuccess: Boolean = false,
+    val isResetSent: Boolean = false
 )
 
 @HiltViewModel
@@ -46,5 +47,21 @@ class AuthViewModel @Inject constructor(
                 _uiState.update { it.copy(isLoading = false, error = e.toUserFriendlyMessage()) }
             }
         }
+    }
+
+    fun resetPassword(email: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null, isResetSent = false) }
+            try {
+                authRepository.sendPasswordResetEmail(email)
+                _uiState.update { it.copy(isLoading = false, isResetSent = true) }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isLoading = false, error = e.toUserFriendlyMessage()) }
+            }
+        }
+    }
+
+    fun clearState() {
+        _uiState.update { it.copy(error = null, isSuccess = false, isResetSent = false) }
     }
 }

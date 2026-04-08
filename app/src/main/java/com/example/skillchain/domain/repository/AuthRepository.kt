@@ -11,4 +11,5 @@ interface AuthRepository {
     suspend fun updateProfile(profile: UserProfile)
     suspend fun updateEmail(newEmail: String)
     suspend fun updateName(newName: String)
+    suspend fun sendPasswordResetEmail(email: String)
 }

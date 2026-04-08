@@ -24,9 +24,25 @@ fun LoginScreen(
 
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var showForgotPasswordDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.isSuccess) {
         if (state.isSuccess) onSuccess()
+    }
+
+    if (showForgotPasswordDialog) {
+        ForgotPasswordDialog(
+            onDismiss = { 
+                showForgotPasswordDialog = false
+                viewModel.clearState()
+            },
+            onConfirm = { resetEmail ->
+                viewModel.resetPassword(resetEmail)
+            },
+            isLoading = state.isLoading,
+            error = state.error,
+            isResetSent = state.isResetSent
+        )
     }
 
     Surface(
@@ -62,6 +78,7 @@ fun LoginScreen(
                 onValueChange = { email = it },
                 label = { Text("Email") },
                 modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
                 shape = MaterialTheme.shapes.medium,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
@@ -76,6 +93,7 @@ fun LoginScreen(
                 onValueChange = { password = it },
                 label = { Text("Password") },
                 modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
                 shape = MaterialTheme.shapes.medium,
                 visualTransformation = PasswordVisualTransformation(),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -87,7 +105,7 @@ fun LoginScreen(
             )
 
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                TextButton(onClick = { /* TODO: Forgot Password */ }) {
+                TextButton(onClick = { showForgotPasswordDialog = true }) {
                     Text("Forgot Password?", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -143,13 +161,84 @@ fun LoginScreen(
                 }
             }
 
-            state.error?.let {
+            if (state.error != null && !showForgotPasswordDialog) {
                 Text(
-                    text = it,
+                    text = state.error!!,
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .padding(bottom = 16.dp)
                 )
             }
         }
     }
+}
+
+@Composable
+fun ForgotPasswordDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+    isLoading: Boolean,
+    error: String?,
+    isResetSent: Boolean
+) {
+    var email by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Reset Password") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (isResetSent) {
+                    Text(
+                        "Reset link sent to your email! Please check your inbox.",
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                } else {
+                    Text("Enter your email address and we'll send you a link to reset your password.")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = { Text("Email") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        enabled = !isLoading
+                    )
+                    if (error != null) {
+                        Text(
+                            text = error,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (isResetSent) {
+                TextButton(onClick = onDismiss) {
+                    Text("Close")
+                }
+            } else {
+                Button(
+                    onClick = { onConfirm(email) },
+                    enabled = !isLoading && email.isNotEmpty()
+                ) {
+                    if (isLoading) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text("Send Reset Link")
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            if (!isResetSent) {
+                TextButton(onClick = onDismiss, enabled = !isLoading) {
+                    Text("Cancel")
+                }
+            }
+        }
+    )
 }
